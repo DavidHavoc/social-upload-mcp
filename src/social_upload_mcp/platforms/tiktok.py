@@ -116,13 +116,14 @@ def make_tiktok_class(base: type) -> type:
                 async with asyncio.timeout(limit):
                     while True:
                         try:
-                            if await post.get_attribute("disabled") is None:
+                            # The upload error UI can replace Post with Select file entirely.
+                            if await post.count() and await post.get_attribute("disabled") is None:
                                 break
-                            await asyncio.sleep(UPLOAD_POLL_INTERVAL_SEC)
                             if await select_file.count():
                                 await self.handle_upload_error(page)
                         except Exception:
-                            await asyncio.sleep(UPLOAD_POLL_INTERVAL_SEC)
+                            pass
+                        await asyncio.sleep(UPLOAD_POLL_INTERVAL_SEC)
             except TimeoutError as exc:
                 raise NotSubmittedError(
                     f"TikTok video upload did not finish within {limit:.0f} s; Post was not clicked"

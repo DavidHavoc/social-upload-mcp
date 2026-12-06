@@ -107,9 +107,9 @@ overrides three methods. Upstream's own `click_publish` re-clicks Post every few
 TikTok redirects, which is an automatic re-submission, so it is replaced.
 
 1. `detect_upload_status`: polls for the file upload to finish using the upstream Post button
-   check and can re-select the file after a pre-submit upload error. The adapter propagates
-   cancellation and limits this phase to 60 % of `SOCIAL_UPLOAD_TIMEOUT_SEC` (900 s by default).
-   Running out of time is `failed`.
+   check and can re-select the file when TikTok shows a Select file prompt, even if the Post
+   button is absent. The adapter propagates cancellation and limits this phase to 60 % of
+   `SOCIAL_UPLOAD_TIMEOUT_SEC` (900 s by default). Running out of time is `failed`.
 2. `click_publish`: waits up to 60 s for the Post button to be visible and enabled (otherwise
    `failed`). It then opens TikTok Studio's content list in a second tab of the same browser,
    waits for the first post row, records the video ids listed there and closes the tab. Loading
@@ -233,6 +233,11 @@ When a result is `unconfirmed` (or a call was rejected because of an unconfirmed
 
 `resolve` works on records with status `unconfirmed`, `published`, `resolved_published` or
 `resolved_not_published`. `failed` records never block and do not need resolving.
+
+When a human supplies a `vm.tiktok.com` or `vt.tiktok.com` short link, `resolve` reads its redirect
+without using a saved session. It stores the full TikTok video URL so later submissions can match its
+video id. If the short link cannot be expanded, supply the full video URL or omit `--post-url`. For
+an older record with a short link, run `resolve` again with the full video URL to update the journal.
 
 ## Rules for agents
 

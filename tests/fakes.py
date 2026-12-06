@@ -229,6 +229,7 @@ class TikTokScenario:
     snapshot_load_delay: float = 0.0  # seconds the pre-Post tab takes to load
     fail_before_post: BaseException | None = None
     upload_hang: bool = False
+    upload_error: bool = False  # Studio shows Select file in place of Post until re-selection.
     post_button_enabled: bool = True
     raise_after_publish: BaseException | None = None
 
@@ -249,6 +250,8 @@ class FakeTikTokLocator:
             return "row"
         if "div.button-group" in self.selector:
             return "post"
+        if self.selector == 'button[aria-label="Select file"]':
+            return "select_file"
         return "other"
 
     def nth(self, index: int) -> "FakeTikTokLocator":
@@ -264,6 +267,10 @@ class FakeTikTokLocator:
             return 1 if self.page.modal_visible else 0
         if kind in ("row", "row_link"):
             return len(self.page.rows) if self.page.on_content_page and self.page.rows_rendered else 0
+        if kind == "post" and self.page.scenario.upload_error:
+            return 0
+        if kind == "select_file":
+            return int(self.page.scenario.upload_error)
         return 1
 
     async def wait_for(self, state: str = "visible", timeout: float | None = None) -> None:
@@ -299,6 +306,8 @@ class FakeTikTokLocator:
 
     async def get_attribute(self, name: str):
         if self.kind == "post" and name == "disabled":
+            if self.page.scenario.upload_error:
+                raise TimeoutError("fake: Post button absent during upload error")
             if self.page.scenario.upload_hang:
                 await asyncio.sleep(FOREVER)
             return None
@@ -396,6 +405,9 @@ def build_tiktok_module(scenario: TikTokScenario) -> types.ModuleType:
             except asyncio.CancelledError:
                 # The pinned uploader swallows cancellation and can then see the upload finish.
                 pass
+
+        async def handle_upload_error(self, page):
+            page.scenario.upload_error = False
 
         async def click_publish(self, page):
             # Mirrors the upstream loop: re-clicks Post until TikTok redirects.

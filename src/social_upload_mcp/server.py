@@ -27,6 +27,8 @@ Rules for agents:
   again after fixing the cause), 'rejected' (nothing started; read message).
 - NEVER retry an 'unconfirmed' result and never retry when retry_safe is false. Tell the user
   to check the platform; a human resolves it with `social-upload submissions resolve`.
+  For TikTok, a human can pass the full video URL or a supported TikTok short link as
+  `--post-url` with `--outcome published`.
 - The same video file cannot be submitted twice to the same platform account while an earlier
   submission is unconfirmed or published; the server rejects it.
 - Sessions are created only by a human running `social-upload login <platform> --account
