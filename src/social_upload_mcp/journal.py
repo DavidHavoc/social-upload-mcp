@@ -246,11 +246,7 @@ class Journal:
             raise ValueError(f"outcome must be one of: {', '.join(RESOLVE_OUTCOMES)}")
         record = self.get_record(submission_id)
         current = effective_status(record)
-        if current in IN_PROGRESS_PHASES:
-            # Callers hold the publish lock, so an in-progress record is stale.
-            record = self.mark_stale(record)
-            current = record["status"]
-        if current not in RESOLVABLE_STATUSES:
+        if current not in RESOLVABLE_STATUSES and current not in IN_PROGRESS_PHASES:
             raise ValueError(
                 f"Submission {submission_id} has status '{current}'; only unconfirmed or published "
                 "submissions need resolving (failed and rejected ones never block a new publish)"
@@ -259,6 +255,13 @@ class Journal:
             raise ValueError("--post-url only makes sense with --outcome published")
         if post_url is not None and not re.match(r"^https://", post_url):
             raise ValueError("post_url must start with https://")
+        if post_url is not None and record.get("platform") == "tiktok":
+            from .platforms.tiktok_urls import expand_short_url
+
+            post_url = expand_short_url(post_url)
+        if current in IN_PROGRESS_PHASES:
+            # Callers hold the publish lock, so an in-progress record is stale.
+            record = self.mark_stale(record)
         status = RESOLVE_OUTCOMES[outcome]
         now = utc_now()
         record["status"] = status

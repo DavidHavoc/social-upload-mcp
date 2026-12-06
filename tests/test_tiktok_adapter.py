@@ -246,6 +246,15 @@ class TikTokPostTests(TikTokAdapterTestCase):
         self.assertIn("did not finish", result["message"])
         self.assertEqual(self.page.post_clicks, 0)
 
+    def test_recovers_when_upload_error_replaces_post_button(self):
+        self.env.with_timeout(0.5)
+        self.scenario.upload_error = True
+        self.matching_row()
+        with mock.patch.object(tiktok, "UPLOAD_POLL_INTERVAL_SEC", 0.01):
+            result = self.publish()
+        self.assertEqual(result["status"], "published", result["message"])
+        self.assertEqual(self.page.post_clicks, 1)
+
     def test_error_after_redirect_still_published(self):
         self.matching_row()
         self.scenario.raise_after_publish = RuntimeError("storage_state failed")

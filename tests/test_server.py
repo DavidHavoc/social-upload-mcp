@@ -57,15 +57,16 @@ class FakeFastMCPServerTests(unittest.TestCase):
         fake = types.ModuleType("fastmcp")
         fake.FastMCP = FakeFastMCP
         sys.modules["fastmcp"] = fake
-        sys.modules.pop("social_upload_mcp.server", None)
         self.heavy_before = _loaded_heavy()
-        self.server = importlib.import_module("social_upload_mcp.server")
+        # Execute a private module so the fake never enters the package's import cache.
+        spec = importlib.util.find_spec("social_upload_mcp.server")
+        self.server = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.server)
         self._tmp = TempDir()
         self.tmp = self._tmp.__enter__()
 
     def tearDown(self):
         self._tmp.__exit__(None, None, None)
-        sys.modules.pop("social_upload_mcp.server", None)
         if self._saved_fastmcp is None:
             sys.modules.pop("fastmcp", None)
         else:

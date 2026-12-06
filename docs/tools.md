@@ -397,10 +397,11 @@ version.
 | `social-upload serve` | Run the MCP server over stdio. Same as `social-upload-mcp`. | 1 if fastmcp is not installed |
 | `social-upload submissions list [--limit N]` | Journal summaries, newest first (default 20). | 0 |
 | `social-upload submissions show <submission_id>` | Full journal record. | 0, 1 unknown id |
-| `social-upload submissions resolve <submission_id> --outcome published\|not_published [--post-url URL] [--note TEXT]` | Record what a human found on the platform. Needs a terminal and a typed `yes`. | 0 changed, 1 not confirmed or a publish is running, 2 no terminal |
+| `social-upload submissions resolve <submission_id> --outcome published\|not_published [--post-url URL] [--note TEXT]` | Record what a human found on the platform. Needs a terminal and a typed `yes`. | 0 changed, 1 resolution failed or declined, 2 no terminal |
 
 `--account` defaults to `default` everywhere. `--post-url` must start with `https://` and is only
-allowed with `--outcome published`. There is no CLI publish command; publishing goes through the
-MCP tools.
+allowed with `--outcome published`. For TikTok, resolution expands `vm.tiktok.com` and `vt.tiktok.com`
+links that redirect to a full TikTok video URL. If expansion fails, use the full video URL or omit
+`--post-url`. There is no CLI publish command; publishing goes through the MCP tools.
 
 `social-upload-mcp` is the server entry point that MCP clients start. It takes no arguments.

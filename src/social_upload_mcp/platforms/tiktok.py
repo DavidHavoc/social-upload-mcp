@@ -3,9 +3,9 @@
 Upstream ``TiktokVideo.upload`` is reused as-is for login, file selection and
 caption entry. Three methods are overridden in a subclass:
 
-* ``detect_upload_status``: bounded by a timeout (upstream loops forever);
-  upstream re-selecting the file after an upload error is allowed because it
-  happens before any Post click.
+* ``detect_upload_status``: polls for upload completion with a timeout that
+  propagates cancellation. Upstream's file-selection recovery runs only
+  before Post.
 * ``click_publish``: replaces the upstream loop that re-clicks Post every few
   seconds until TikTok redirects (an automatic re-submission). Post is
   clicked exactly once; TikTok's "Continue to post?" dialog is answered with
@@ -34,6 +34,8 @@ MODULE = "uploader.tk_uploader.main_chrome"
 TIKTOK_BASE_URL = "https://www.tiktok.com"
 CONTENT_URL_PREFIX = "https://www.tiktok.com/tiktokstudio/content"
 POST_BUTTON_SELECTOR = "div.button-group button"
+UPLOAD_STATUS_SELECTOR = "div.button-group > button >> text=Post"
+UPLOAD_RETRY_SELECTOR = 'button[aria-label="Select file"]'
 POST_NOW_SELECTOR = 'button:has-text("Post now")'
 TABLE_SELECTOR = 'div[data-tt="components_PostTable_Container"]'
 ROW_SELECTOR = TABLE_SELECTOR + ' div[data-tt="components_PostInfoCell_Container"]'
@@ -47,6 +49,7 @@ SNAPSHOT_WAIT_SEC = 30.0  # one deadline for loading the pre-Post content tab an
 SNAPSHOT_MAX_ROWS = 30
 NEW_ROW_WAIT_SEC = 30.0
 UPLOAD_PHASE_SHARE = 0.6
+UPLOAD_POLL_INTERVAL_SEC = 2.0
 TITLE_MATCH_CHARS = 30
 
 _VIDEO_ID_RE = re.compile(r"video/(\d+)")
@@ -106,8 +109,21 @@ def make_tiktok_class(base: type) -> type:
 
         async def detect_upload_status(self, page):
             limit = self.mcp_settings.upload_timeout_sec * UPLOAD_PHASE_SHARE
+            post = self.locator_base.locator(UPLOAD_STATUS_SELECTOR)
+            select_file = self.locator_base.locator(UPLOAD_RETRY_SELECTOR)
             try:
-                await asyncio.wait_for(super().detect_upload_status(page), timeout=limit)
+                # Upstream catches CancelledError, so a timeout around its loop can be swallowed.
+                async with asyncio.timeout(limit):
+                    while True:
+                        try:
+                            # The upload error UI can replace Post with Select file entirely.
+                            if await post.count() and await post.get_attribute("disabled") is None:
+                                break
+                            if await select_file.count():
+                                await self.handle_upload_error(page)
+                        except Exception:
+                            pass
+                        await asyncio.sleep(UPLOAD_POLL_INTERVAL_SEC)
             except TimeoutError as exc:
                 raise NotSubmittedError(
                     f"TikTok video upload did not finish within {limit:.0f} s; Post was not clicked"

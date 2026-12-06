@@ -144,6 +144,42 @@ class FindBlockingTests(JournalTestCase):
         self.assertEqual(updated["post_url"], "https://www.youtube.com/shorts/abcdefghijk")
         self.assertEqual(self.journal.find_blocking("fp")["submission_id"], record["submission_id"])
 
+    def test_resolve_tiktok_short_link_records_full_video_url(self):
+        record = self.make_record(platform="tiktok", status="unconfirmed")
+        submission_id = record["submission_id"]
+        with mock.patch("http.client.HTTPSConnection") as connect:
+            response = connect.return_value.getresponse.return_value
+            response.status = 302
+            response.getheader.return_value = "https://www.tiktok.com/@me/video/7312345678901234567?_r=1"
+            self.journal.resolve(submission_id, "published", post_url="https://vm.tiktok.com/ZExample/")
+        saved = self.journal.get_record(submission_id)
+        self.assertEqual(saved["status"], "resolved_published")
+        self.assertEqual(saved["post_url"], "https://www.tiktok.com/@me/video/7312345678901234567")
+        self.assertEqual(saved["resolution"]["post_url"], saved["post_url"])
+
+    def test_resolve_tiktok_short_link_accepts_older_mobile_redirect(self):
+        record = self.make_record(platform="tiktok", status="unconfirmed")
+        with mock.patch("http.client.HTTPSConnection") as connect:
+            response = connect.return_value.getresponse.return_value
+            response.status = 302
+            response.getheader.return_value = "https://m.tiktok.com/v/7312345678901234567.html"
+            updated = self.journal.resolve(
+                record["submission_id"], "published", post_url="https://vm.tiktok.com/ZExample/",
+            )
+        self.assertEqual(updated["post_url"], "https://www.tiktok.com/@/video/7312345678901234567")
+
+    def test_resolve_tiktok_short_link_rejects_non_tiktok_destination(self):
+        record = self.make_record(platform="tiktok", status="unconfirmed")
+        submission_id = record["submission_id"]
+        with mock.patch("http.client.HTTPSConnection") as connect:
+            response = connect.return_value.getresponse.return_value
+            response.status = 302
+            response.getheader.return_value = "https://example.test/@me/video/7312345678901234567"
+            with self.assertRaisesRegex(ValueError, "full TikTok video URL"):
+                self.journal.resolve(submission_id, "published", post_url="https://vm.tiktok.com/ZExample/")
+            connect.assert_called_once()
+        self.assertEqual(self.journal.get_record(submission_id)["status"], "unconfirmed")
+
     def test_resolve_stale_record(self):
         record = self.make_record(fingerprint="fp", phase="submitting")
         updated = self.journal.resolve(record["submission_id"], "not_published")
